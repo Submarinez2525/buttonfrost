@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover-sweep.jpg", "query": "?shot=cover&seed=1" },
+  { "name": "2-aim-hammer.jpg", "query": "?shot=aim&seed=1" },
+  { "name": "3-tournament.jpg", "query": "?shot=tournament&seed=1" },
+  { "name": "4-end-score.jpg", "query": "?shot=score&seed=1" }
+]
