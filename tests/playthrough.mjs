@@ -22,7 +22,7 @@ await page.goto(BASE + '/?seed=42', { waitUntil: 'load' });
 await page.waitForTimeout(700);
 check('menu shows title', await page.locator('h1.title').isVisible());
 check('menu shows tournament', await page.locator('#m-tourney').isVisible());
-check('version hook', await page.evaluate(() => window.__game.version) === 'buttonfrost-1.0');
+check('version hook', await page.evaluate(() => window.__game.version) === 'buttonfrost-1.1');
 
 // Tutorial: play step 1 with a perfect draw via hooks + real deliver button.
 await page.click('#m-how');

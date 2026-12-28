@@ -100,7 +100,7 @@ export function showTournament(api, save) {
     const i = Math.min(beaten, CLUBS.length - 1);
     const c = CLUBS[i];
     api.startMatch({ diff: c.diff, ends: c.ends, hotseat: false, hammerTeam: 1,
-      opponent: c.name.toUpperCase(), tournamentIdx: i, venue: `${c.badge} ${c.name} — “${c.motto}”` });
+      opponent: c.name.toUpperCase(), tournamentIdx: i, style: c.style, venue: `${c.badge} ${c.name} — “${c.motto}”` });
   });
   bind('t-back', () => showMenu(api, save));
 }

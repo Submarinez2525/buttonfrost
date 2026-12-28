@@ -320,14 +320,23 @@ function finishMatch(a, b) {
   save.match = null;
   writeSave();
   state.phase = 'matchover';
-  if (won) { sfx.win(); sfx.cheer(true); banner('VICTORY!'); }
+  if (won) {
+    sfx.win(); sfx.cheer(true); banner('VICTORY!');
+    for (let i = 0; i < 160; i++) {
+      state.particles.push({ x: SHEET.teeX - 3 + rng() * 6, y: (rng() - 0.5) * 4.6,
+        vx: (rng() - 0.5) * 1.6, vy: (rng() - 0.5) * 1.6, r: 2 + rng() * 3,
+        life: 1.2 + rng(), col: ['#ffc93c', '#ff6b4a', '#2fe0cf', '#fff6e3'][i % 4] });
+    }
+  }
   else { sfx.lose(); banner('DEFEAT'); }
   Screens.showMatchResult(api, {
     icon: won ? '🏆' : '🥌',
     headline: won ? 'YOU WIN THE MATCH!' : `${cfg.opponentShort} TAKE IT`,
-    detail: won
+    detail: (won
       ? `AMBER ${a} — ${b} ${cfg.opponentShort}. The clubhouse cocoa is on them.`
-      : `AMBER ${a} — ${b} ${cfg.opponentShort}. Shake hands, sweep up, run it back.`,
+      : `AMBER ${a} — ${b} ${cfg.opponentShort}. Shake hands, sweep up, run it back.`) +
+      `<br>Career: ${save.stats.wins}/${save.stats.matches} matches · ${save.stats.steals} steals · ` +
+      `${save.stats.bigEnds} big ends · ${save.stats.buttonDraws} button draws · ${save.stats.takeouts} take-outs`,
     scores: state.scores, hammerHistory: state.hammerHistory,
     names: ['AMBER', cfg.opponentShort],
     rematch: () => startMatch(cfg),
@@ -685,7 +694,7 @@ function tick(dt) {
         const diff = DIFFICULTIES[state.matchCfg.diff] || DIFFICULTIES.club;
         const [ta, tb] = totals();
         const shot = chooseAiShot(state.stones, 1, state.stoneIndex, state.hammerTeam, diff, rng,
-          { scoreDiff: tb - ta, endsLeft: state.endsTotal - state.end + 1 });
+          { scoreDiff: tb - ta, endsLeft: state.endsTotal - state.end + 1, style: state.matchCfg.style });
         state.aiSweep = diff.sweep;
         deliver(shot.angle, shot.speed, shot.curl);
       }
@@ -870,5 +879,5 @@ window.__game = {
   },
   holdSweep(on) { state.sweep.held = on; },
   scoreEnd: () => scoreEnd(state.stones),
-  version: 'buttonfrost-1.0',
+  version: 'buttonfrost-1.1',
 };

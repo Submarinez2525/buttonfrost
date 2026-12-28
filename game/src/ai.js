@@ -104,6 +104,11 @@ export function chooseAiShot(stones, team, stoneIndex, hammerTeam, diff, rng, co
       if (res.team === team) v += res.points * 4;
       if (res.team === -1) v -= 4;
     }
+    if (context.style === 'aggressive' && res.team === team) v += 1.6;
+    if (context.style === 'defensive') {
+      if (res.team === -1) v += 1.4;
+      if (res.team === 1 - team) v -= 2.2;
+    }
     if (hammerTeam === team && stoneIndex >= 14 && (context.scoreDiff ?? 0) === 0) {
       // Hammer, tied, last stones: a blank keeps the hammer — value it.
       if (res.team === -1) v += 2.5;

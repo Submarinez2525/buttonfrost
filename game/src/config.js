@@ -62,13 +62,13 @@ export const DIFFICULTIES = {
 
 // The Alpine Club ladder: eight original rival clubs for the tournament.
 export const CLUBS = [
-  { name: 'Puddleduck CC', badge: '🦆', diff: 'rookie', ends: 4, motto: 'We brought snacks.' },
+  { name: 'Puddleduck CC', badge: '🦆', diff: 'rookie', ends: 4, style: 'defensive', motto: 'We brought snacks.' },
   { name: 'Frostbite Falls', badge: '🥶', diff: 'rookie', ends: 4, motto: 'Cold hands, warm hearts.' },
   { name: 'The Broom Closet', badge: '🧹', diff: 'club', ends: 6, motto: 'Sweep first, ask later.' },
   { name: 'Granite Gnomes', badge: '🍄', diff: 'club', ends: 6, motto: 'Small stature, big take-outs.' },
-  { name: 'Avalanche Alley', badge: '🏔️', diff: 'club', ends: 6, motto: 'We only play downhill.' },
-  { name: 'The Button Barons', badge: '👑', diff: 'skip', ends: 8, motto: 'The button is ours by birthright.' },
-  { name: 'Silent Sweepers', badge: '🤫', diff: 'skip', ends: 8, motto: 'You will hear nothing. Then lose.' },
+  { name: 'Avalanche Alley', badge: '🏔️', diff: 'club', ends: 6, style: 'aggressive', motto: 'We only play downhill.' },
+  { name: 'The Button Barons', badge: '👑', diff: 'skip', ends: 8, style: 'aggressive', motto: 'The button is ours by birthright.' },
+  { name: 'Silent Sweepers', badge: '🤫', diff: 'skip', ends: 8, style: 'defensive', motto: 'You will hear nothing. Then lose.' },
   { name: 'Mount Buttonfrost', badge: '🏆', diff: 'legend', ends: 8, motto: 'Champions of the high ice.' },
 ];
 
