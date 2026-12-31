@@ -48,6 +48,19 @@ export function weightLabel(speed) {
   return best.label;
 }
 
+// Ice conditions: each match is played on a named sheet. Friction and
+// curl scale together, so a fast sheet runs long and bends late while
+// heavy frost grabs early — the skip must re-read weight every match.
+export const ICE_CONDITIONS = [
+  { id:'championship', label:'Championship ice', icon:'🏆', friction:1.0, curl:1.0,
+    note:'True and honest. Draw weight is draw weight.' },
+  { id:'fast', label:'Fast & swingy', icon:'🌪️', friction:0.92, curl:1.18,
+    note:'Runs long, bends late. Feather your weight, trust the curl.' },
+  { id:'frost', label:'Heavy frost', icon:'❄️', friction:1.10, curl:0.86,
+    note:'Grabby and straight. Hit it firmer, sweep early.' },
+  { id:'clubnight', label:'Club night', icon:'🍺', friction:0.96, curl:1.1,
+    note:'A friendly sheet with a cheeky swing.' },
+];
 export const TEAMS = [
   { id: 'home', name: 'AMBER', stone: '#ffb703', dark: '#8a4b00', light: '#ffd35c', pattern: 'solid' },
   { id: 'away', name: 'TEAL', stone: '#00a99d', dark: '#064e4a', light: '#2fe0cf', pattern: 'stripe' },
@@ -83,4 +96,6 @@ export const COMMENTARY = {
   bigEnd: ['A crooked number! The crowd is on its feet!', 'That end just broke the game open.'],
   sweep: ['The sweepers are burning the ice!', 'Sweep! Sweep! It is bending back!'],
   freeze: ['Frozen right onto it. Textbook.', 'A freeze so tight you could not slide a scorecard between them.'],
+  lying: ['Count them: lying two and loving it.', 'Two reds — sorry, two ambers — on the board!'],
+  nearMiss: ['Ooh! A whisker from glory.', 'The crowd gasps — so close!'],
 };

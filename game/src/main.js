@@ -1,11 +1,11 @@
 // BUTTONFROST — game state machine: menu, aiming, delivery, sweeping,
 // ends with hammer, tournament, challenges, tutorial, save/continue.
-import { SHEET, STONES_PER_END, TEAMS, DIFFICULTIES, CLUBS, COMMENTARY, weightLabel } from './config.js';
+import { SHEET, STONES_PER_END, TEAMS, DIFFICULTIES, CLUBS, COMMENTARY, weightLabel, ICE_CONDITIONS } from './config.js';
 import { makeStone, stepPhysics, anyMoving, cullOutOfPlay, simulateShot,
   distToTee, inHouse, inFreeGuardZone, stoneSpeed, cloneStones } from './physics.js';
 import { scoreEnd, throwerFor, stonesLeft, freeGuardViolation,
   restoreAfterViolation, nextHammer } from './rules.js';
-import { chooseAiShot, nameShot } from './ai.js';
+import { chooseAiShot, nameShot, skipCall, momentum } from './ai.js';
 import { CHALLENGES, judgeChallenge } from './challenges.js';
 import { createRenderer } from './render.js';
 import { sfx, updateLoops, setSoundEnabled, unlockAudio } from './audio.js';
@@ -30,7 +30,7 @@ const state = {
   counting: null, banner: '', bannerT: 0, venue: '', controlsTall: true,
   settings: save.settings, slowmoT: 0, touched: false, beforeShot: null,
   matchCfg: null, challenge: null, tutorialStep: -1, aiTimer: 0, settleT: 0,
-  shotClock: 0,
+  shotClock: 0, ice: ICE_CONDITIONS[0], rings: [], shake: 0, sweepPulseT: 0,
 };
 let stoneId = 1;
 
@@ -59,8 +59,26 @@ function refreshHud() {
   }
   const who = state.currentTeam === 0 ? 'Your stone'
     : state.matchCfg?.hotseat ? 'Teal to throw' : 'Rival skip thinking…';
+  const lie = scoreEnd(state.stones);
+  const mom = momentum(a, b, Math.max(1, state.endsTotal - state.end + 1),
+    state.hammerTeam, lie.team, lie.points);
+  $('momentum-fill').style.width = `${Math.round(mom * 100)}%`;
+  const chip = $('icechip');
+  if (state.mode === 'match' && state.phase !== 'menu') {
+    chip.hidden = false;
+    chip.textContent = `${state.ice.icon} ${state.ice.label}`;
+    chip.title = state.ice.note;
+  } else chip.hidden = true;
+  const sc = $('skipcall');
+  if (state.phase === 'aim' && isHumanTurn() && state.mode === 'match') {
+    const call = skipCall(state.stones, state.currentTeam, state.stoneIndex,
+      state.hammerTeam, a - b, state.endsTotal - state.end + 1);
+    sc.hidden = false;
+    sc.innerHTML = `📣 Skip's call: <b>${call.call}</b> — ${call.why}`;
+  } else sc.hidden = true;
   $('shotlabel').textContent = state.phase === 'aim' ? who
     : state.phase === 'sliding' ? 'Sweep! Sweep!'
+    : state.phase === 'endsummary' ? 'End complete'
     : state.phase === 'menu' ? 'Sweep · Curl · Steal the End' : who;
 }
 let tickerTimer = 0;
@@ -88,11 +106,13 @@ function startMatch(cfg) {
   state.scores = [[], []];
   state.hammerHistory = [];
   state.venue = cfg.venue || '';
+  state.ice = ICE_CONDITIONS.find(c => c.id === cfg.ice) ||
+    ICE_CONDITIONS[(cfg.tournamentIdx ?? Math.floor(rng() * ICE_CONDITIONS.length)) % ICE_CONDITIONS.length];
   Screens.hideOverlay();
   startEnd();
   ticker(cfg.tournamentIdx !== undefined
-    ? `${cfg.opponent} — win to climb the mountain!`
-    : 'First end. The hammer throws last — plan for it.');
+    ? `${cfg.opponent} — win to climb the mountain! ${state.ice.icon} ${state.ice.label}: ${state.ice.note}`
+    : `${state.ice.icon} ${state.ice.label}. ${state.ice.note} The hammer throws last — plan for it.`, 6);
 }
 function startEnd() {
   state.stones = [];
@@ -146,7 +166,8 @@ function syncAimUi() {
 function updateAimPath() {
   if (!state.settings.preview || state.phase !== 'aim') { state.aimPath = null; return; }
   const sim = simulateShot(state.stones, state.currentTeam,
-    state.aim.angle, state.aim.speed, state.aim.curl, 0.12);
+    state.aim.angle, state.aim.speed, state.aim.curl, 0.12,
+    state.mode === 'match' ? state.ice : null);
   state.aimPath = sim.path;
 }
 function showAimControls(show) {
@@ -233,7 +254,13 @@ function commentOnShot(s) {
     ticker(pick(rng, COMMENTARY.drawGood));
     if (s.team === 0) { toast('🎯 ON THE BUTTON!'); sfx.cheer(); }
   } else if (kind === 'guard') ticker(pick(rng, COMMENTARY.guardGood));
-  else if (kind === 'draw') ticker(`Drawn in. ${describeLie()}.`);
+  else if (kind === 'draw') {
+    const res = scoreEnd(state.stones);
+    if (s.team === 0 && res.team === 0 && res.points >= 2) {
+      ticker(pick(rng, COMMENTARY.lying)); toast(`LYING ${res.points}!`); sfx.cheer();
+    } else if (distToTee(s) < 0.85) { ticker(pick(rng, COMMENTARY.nearMiss)); sfx.gasp(); }
+    else ticker(`Drawn in. ${describeLie()}.`);
+  }
 }
 function updateStats(s, removed) {
   if (state.mode !== 'match' || s.team !== 0) return;
@@ -455,6 +482,7 @@ function saveSnapshot() {
     cfg: state.matchCfg, end: state.end, endsTotal: state.endsTotal,
     hammerTeam: state.hammerTeam, stoneIndex: state.stoneIndex,
     scores: state.scores, hammerHistory: state.hammerHistory,
+    ice: state.ice.id,
     stones: state.stones.filter(s => s.inPlay).map(s =>
       ({ team: s.team, x: s.x, y: s.y, angle: s.angle })),
   };
@@ -473,6 +501,7 @@ function continueMatch() {
     s.id = stoneId++; s.angle = o.angle || 0; s.delivered = true; return s;
   });
   state.venue = m.cfg.venue || '';
+  state.ice = ICE_CONDITIONS.find(c => c.id === m.ice) || ICE_CONDITIONS[0];
   state.counting = null;
   Screens.hideOverlay();
   beginTurn();
@@ -510,6 +539,14 @@ function stageMenuScene() {
 
 const api = {
   startMatch, startChallenge, startTutorial, continueMatch, toMenu,
+  quickPlay() {
+    startMatch({ diff: 'club', ends: 6, hotseat: false, hammerTeam: 1, opponent: 'TEAL' });
+  },
+  dailyChallenge() {
+    const day = Math.floor(Date.now() / 86400000);
+    startChallenge(CHALLENGES[day % CHALLENGES.length].id);
+    ticker(`📅 Shot of the Day: ${state.challenge.name} — ${state.challenge.text}`, 7);
+  },
   click: () => { unlockAudio(); sfx.click(); },
   setSetting(key, val) {
     save.settings[key] = val;
@@ -602,6 +639,9 @@ function preset(id, speed, tx, ty) {
 }
 preset('shot-draw', 4.89, SHEET.teeX, 0);
 preset('shot-guard', 4.55, SHEET.teeX - 2.7, 0);
+preset('shot-freeze', 4.78, SHEET.teeX - 0.62, 0);
+preset('shot-raise', 5.50, SHEET.teeX - 2.7, 0);
+preset('shot-peel', 8.00, SHEET.teeX - 2.7, 0);
 preset('shot-hit', 6.60, SHEET.teeX - 0.3, 0);
 $('deliver').addEventListener('click', () => {
   unlockAudio();
@@ -682,6 +722,9 @@ function tick(dt) {
   state.particles = state.particles.filter(p => p.life > 0);
   for (const f of state.floaters) f.life -= dt;
   state.floaters = state.floaters.filter(f => f.life > 0);
+  for (const r of state.rings) r.life -= dt * 1.6;
+  state.rings = state.rings.filter(r => r.life > 0);
+  state.shake = Math.max(0, state.shake - dt * 2.4);
   // Brush trail fades slowly.
   for (const t of state.brushTrail) t.heat *= Math.pow(0.55, dt);
   state.brushTrail = state.brushTrail.filter(t => t.heat > 0.03).slice(-260);
@@ -694,7 +737,8 @@ function tick(dt) {
         const diff = DIFFICULTIES[state.matchCfg.diff] || DIFFICULTIES.club;
         const [ta, tb] = totals();
         const shot = chooseAiShot(state.stones, 1, state.stoneIndex, state.hammerTeam, diff, rng,
-          { scoreDiff: tb - ta, endsLeft: state.endsTotal - state.end + 1, style: state.matchCfg.style });
+          { scoreDiff: tb - ta, endsLeft: state.endsTotal - state.end + 1,
+            style: state.matchCfg.style, ice: state.ice });
         state.aiSweep = diff.sweep;
         deliver(shot.angle, shot.speed, shot.curl);
       }
@@ -735,14 +779,29 @@ function stepSliding(dt) {
   $('sweepfill').style.width = `${Math.round(state.sweep.heat * 100)}%`;
   sweepBtn.classList.toggle('sweeping', state.sweep.active && humanStone);
   if (state.sweep.heat > 0.85 && rng() < dt * 0.5) ticker(pick(rng, COMMENTARY.sweep), 2.2);
+  state.sweepPulseT -= dt;
+  if (state.sweep.active && humanStone && state.sweepPulseT <= 0) {
+    sfx.sweepPulse(state.sweep.heat);
+    state.sweepPulseT = 0.22;
+    if (state.sweep.heat > 0.85 && navigator.vibrate) navigator.vibrate(8);
+  }
+  if (state.sweep.heat > 0.85 && !state.sweep.hardCalled) {
+    state.sweep.hardCalled = true;
+    state.floaters.push({ x: s.x, y: s.y - 1.1, text: 'HARD!', col: '#ff6b4a', life: 1.1 });
+  }
+  if (state.sweep.heat < 0.3) state.sweep.hardCalled = false;
 
   const sub = 3;
   for (let i = 0; i < sub; i++) {
-    const events = stepPhysics(state.stones, dt / sub, state.sweep.heat, s);
+    const events = stepPhysics(state.stones, dt / sub, state.sweep.heat, s,
+      state.mode === 'match' ? state.ice : null);
     for (const ev of events) {
       state.touched = true;
       sfx.clack(ev.impact);
       spawnSpray(ev.b.x, ev.b.y, Math.min(16, 4 + ev.impact * 6));
+      state.rings.push({ x: ev.b.x, y: ev.b.y, life: 1,
+        col: ev.impact > 1.5 ? '#ffc93c' : 'rgba(255,255,255,.8)' });
+      if (ev.impact > 1.5 && !state.settings.reducedMotion) state.shake = 0.55;
       if (ev.impact > 1.5 && state.settings.slowmo && !state.settings.reducedMotion) {
         state.slowmoT = 0.55;
         state.floaters.push({ x: ev.b.x, y: ev.b.y - 0.8, text: 'CRACK!',
@@ -766,10 +825,13 @@ function stepSliding(dt) {
     cx: Math.max(15, Math.min(38.5, s.x + 7.5)),
     viewLen: s.x > 30 ? 20 : 25,
   };
+  const excitement = s.x > SHEET.hogFarX
+    ? Math.min(1, Math.max(0, 1.4 - distToTee(s) / 9)) : 0;
   updateLoops({
     stoneSpeed: stoneSpeed(s),
     sweeping: state.sweep.active ? state.sweep.heat : 0,
-    crowdLevel: 0.05 + (s.x > SHEET.hogFarX ? 0.035 : 0),
+    scrub: state.sweep.scrub, excitement,
+    crowdLevel: 0.04 + (s.x > SHEET.hogFarX ? 0.03 : 0),
   });
   if (!anyMoving(state.stones)) finishShot();
 }
@@ -796,6 +858,7 @@ function stageShot(name) {
   state.hammerTeam = 0;
   state.hammerHistory = [1, 0, 0];
   state.venue = '🏔️ BUTTONFROST — Alpine Club Championship';
+  state.ice = ICE_CONDITIONS[1];
   const put = (team, x, y, angle = 0) => {
     const s = makeStone(team, x, y); s.id = stoneId++; s.delivered = true; s.angle = angle;
     state.stones.push(s); return s;
@@ -805,34 +868,35 @@ function stageShot(name) {
     put(0, SHEET.teeX - 0.28, 0.32, 0.7); put(1, SHEET.teeX + 0.6, -0.5, 2.1);
     put(0, SHEET.teeX - 2.6, 0.02, 1.2); put(1, SHEET.teeX - 1.05, 0.95, 0.4);
     put(0, SHEET.teeX + 0.95, 0.8, 2.8); put(1, SHEET.teeX - 1.7, -0.75, 1.9);
-    const hero = put(1, SHEET.teeX - 5.4, -0.55, 0.3);
+    const hero = put(1, SHEET.teeX - 4.1, -0.55, 0.3);
     hero.moving = true; hero.vx = 2.6; hero.vy = 0.35; hero.rot = 0.85;
     state.delivered = hero;
     state.sweep = { active: true, heat: 0.92, held: true, scrub: 0.8 };
     state.brushTrail = [];
     for (let i = 0; i <= 46; i++) {
       const t = i / 46;
-      state.brushTrail.push({ x: 24.5 + t * 12.4, y: -1.5 + Math.sin(t * 2.2) * 0.75 + t * 0.55,
+      state.brushTrail.push({ x: 27.5 + t * 9.9, y: -1.35 + Math.sin(t * 2.2) * 0.65 + t * 0.8,
         heat: 0.4 + t * 0.6 });
     }
     hero.trail = state.brushTrail.map(p => ({ x: p.x, y: p.y }));
-    state.camera = { cx: 36.8, viewLen: 21.5 };
-    renderer.view.cx = 36.8; renderer.view.viewLen = 21.5;
+    state.rings = [{ x: hero.x + 0.4, y: hero.y, life: 0.75, col: '#ffc93c' }];
+    state.camera = { cx: 37.4, viewLen: 20 }; renderer.view.cx = 37.4; renderer.view.viewLen = 20;
     showSweepControls(true);
     $('sweepfill').style.width = '92%';
     ticker('End 3 · Amber lie 2 · Teal sweeping hard to steal!');
   } else if (name === 'aim') {
+    state.ice = ICE_CONDITIONS[0];
     state.stoneIndex = 14; state.currentTeam = 0; state.phase = 'aim';
     put(1, SHEET.teeX - 0.35, 0.25, 1.1); put(0, SHEET.teeX + 0.7, -0.6, 0.2);
-    put(1, SHEET.teeX - 2.6, -0.1, 2.4); put(0, SHEET.teeX - 1.2, 0.95, 0.9);
+    put(1, SHEET.teeX - 2.6, 0.6, 2.4); put(0, SHEET.teeX - 1.2, 0.95, 0.9);
     put(1, SHEET.teeX + 1.0, 0.7, 1.7);
-    state.aim = { angle: -0.018, speed: 4.89, curl: 0.9 };
-    state.aimTarget = { x: SHEET.teeX - 0.2, y: 0.1 };
+    state.aim = { angle: Math.atan2(-0.85 * 0.95, 35.1), speed: 4.82, curl: 0.85 };
+    state.aimTarget = { x: SHEET.teeX, y: 0 };
     syncAimUi(); updateAimPath();
     state.camera = { cx: 34.5, viewLen: 26 };
     renderer.view.cx = 34.5; renderer.view.viewLen = 26;
     showAimControls(true);
-    ticker('Last stone with the hammer — draw for two!');
+    ticker('Last stone with the hammer — come around the guard!');
   } else if (name === 'tournament') {
     state.phase = 'menu';
     stageMenuScene();
@@ -849,9 +913,15 @@ function stageShot(name) {
     state.camera = { cx: 37.5, viewLen: 19 };
     renderer.view.cx = 37.5; renderer.view.viewLen = 19;
     showAimControls(false);
-    banner('AMBER +2');
-    state.bannerT = 999;
-    ticker('Amber score two with the hammer!');
+    ticker('');
+    Screens.showEndSummary(api, {
+      headline: 'AMBER +2 — END COMPLETE',
+      detail: 'Two counting stones, hammer changes hands.',
+      scores: state.scores, hammerHistory: state.hammerHistory,
+      names: ['AMBER', 'TEAL'],
+      nextLine: 'Score: AMBER 4 — 1 TEAL · End 4 next, TEAL hold the hammer.',
+      button: '🥌 End 4', onNext: () => {},
+    });
   }
   refreshHud();
 }
@@ -879,5 +949,5 @@ window.__game = {
   },
   holdSweep(on) { state.sweep.held = on; },
   scoreEnd: () => scoreEnd(state.stones),
-  version: 'buttonfrost-1.1',
+  version: 'buttonfrost-2.0',
 };

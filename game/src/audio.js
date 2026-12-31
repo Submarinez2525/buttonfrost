@@ -16,7 +16,10 @@ function ensureCtx() {
   ctx = new AC();
   master = ctx.createGain();
   master.gain.value = enabled ? 0.9 : 0;
-  master.connect(ctx.destination);
+  // Glue compressor: clack + cheer + brush together never clip.
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -18; comp.ratio.value = 6;
+  master.connect(comp); comp.connect(ctx.destination);
   return ctx;
 }
 function noiseBuffer(seconds = 2) {
@@ -73,20 +76,29 @@ export const sfx = {
     if (k > 0.55) burst({ freq: 900, q: 2, dur: 0.3, gain: 0.3, slideTo: 300 });
   },
   hog() { tone({ freq: 220, dur: 0.35, gain: 0.18, type: 'sawtooth', slideTo: 150 }); },
+  // Scoring is granite taps + crowd, never a melodic jingle (no music).
   score(points) {
     for (let i = 0; i < Math.min(4, points); i++) {
-      tone({ freq: 523 * Math.pow(1.335, i), dur: 0.32, gain: 0.16, type: 'triangle', delay: i * 0.11 });
+      setTimeout(() => this.clack(0.7 + i * 0.35), i * 150);
     }
+    this.cheer(points >= 3);
   },
-  steal() { [392, 523, 659, 784].forEach((f, i) =>
-    tone({ freq: f, dur: 0.3, gain: 0.16, type: 'triangle', delay: i * 0.1 })); },
-  win() { [523, 659, 784, 1047].forEach((f, i) =>
-    tone({ freq: f, dur: 0.45, gain: 0.18, type: 'triangle', delay: i * 0.14 })); },
-  lose() { [392, 330, 262].forEach((f, i) =>
-    tone({ freq: f, dur: 0.4, gain: 0.14, type: 'triangle', delay: i * 0.16 })); },
+  steal() { this.clack(1.8); this.cheer(true); },
+  win() { this.cheer(true); setTimeout(() => this.whistle(), 250); },
+  lose() { burst({ freq: 500, q: 0.7, dur: 0.8, gain: 0.12, slideTo: 320 }); },
+  gasp() { burst({ freq: 1600, q: 1.1, dur: 0.32, gain: 0.16, slideTo: 900 }); },
+  sweepPulse(heat) {
+    burst({ freq: 2400 + heat * 1400, q: 1.6, dur: 0.11, gain: 0.05 + heat * 0.13, slideTo: 3400 });
+  },
   cheer(big = false) {
-    burst({ freq: 1100, q: 0.6, dur: big ? 1.6 : 0.9, gain: big ? 0.34 : 0.2, slideTo: 1500 });
-    burst({ freq: 700, q: 0.8, dur: big ? 1.3 : 0.7, gain: 0.18, slideTo: 950 });
+    // Layered hand-claps over a murmur swell — a crowd, not static.
+    burst({ freq: 900, q: 0.5, dur: big ? 1.7 : 1.0, gain: big ? 0.26 : 0.16, slideTo: 1250 });
+    const claps = big ? 26 : 14;
+    for (let i = 0; i < claps; i++) {
+      setTimeout(() => burst({ freq: 1500 + Math.random() * 900, q: 3.5,
+        dur: 0.045, gain: 0.05 + Math.random() * 0.08 }),
+        Math.random() * (big ? 1100 : 650));
+    }
   },
   whistle() { tone({ freq: 2100, dur: 0.28, gain: 0.08, type: 'square', slideTo: 2300 }); },
 };
@@ -99,7 +111,7 @@ function loopVoice(freq, type, q) {
   src.connect(f); f.connect(g); g.connect(master); src.start();
   return { src, f, g };
 }
-export function updateLoops({ stoneSpeed = 0, sweeping = 0, crowdLevel = 0.05 }) {
+export function updateLoops({ stoneSpeed = 0, sweeping = 0, crowdLevel = 0.05, scrub = 0, excitement = 0 }) {
   if (!ensureCtx()) return;
   if (!rumble) {
     rumble = loopVoice(220, 'lowpass', 0.7);
@@ -110,8 +122,11 @@ export function updateLoops({ stoneSpeed = 0, sweeping = 0, crowdLevel = 0.05 })
   const rumbleGain = enabled ? Math.min(0.34, stoneSpeed * 0.11) : 0;
   rumble.g.gain.setTargetAtTime(rumbleGain, t, 0.08);
   rumble.f.frequency.setTargetAtTime(160 + stoneSpeed * 90, t, 0.1);
-  brush.g.gain.setTargetAtTime(enabled ? sweeping * 0.30 : 0, t, 0.05);
-  brush.f.frequency.setTargetAtTime(2200 + sweeping * 1400, t, 0.06);
-  crowd.g.gain.setTargetAtTime(enabled ? crowdLevel : 0, t, 0.4);
+  // Scrubbing pulses the brush: srak-srak, not a constant hiss.
+  const pulse = 0.55 + 0.45 * Math.sin(t * (10 + scrub * 22));
+  brush.g.gain.setTargetAtTime(enabled ? sweeping * 0.30 * (scrub > 0.05 ? pulse : 0.7) : 0, t, 0.03);
+  brush.f.frequency.setTargetAtTime(2200 + sweeping * 1400 + scrub * 900, t, 0.06);
+  crowd.g.gain.setTargetAtTime(enabled ? crowdLevel + excitement * 0.09 : 0, t, 0.35);
+  crowd.f.frequency.setTargetAtTime(520 + excitement * 380, t, 0.4);
 }
 export function unlockAudio() { ensureCtx(); }

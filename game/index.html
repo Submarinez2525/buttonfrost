@@ -30,10 +30,13 @@
     </div>
   </header>
 
+  <div id="momentum" aria-hidden="true"><div id="momentum-fill"></div><span id="momentum-label">MOMENTUM</span></div>
+  <div id="icechip" hidden></div>
   <div id="ticker" aria-live="polite"></div>
 
   <section id="controls">
     <div id="aimcontrols">
+      <div id="skipcall" hidden></div>
       <div class="ctlgroup" id="curlgroup">
         <button id="curl-left" class="ctl" aria-label="Curl left (Q)">↩ Curl</button>
         <div id="curlmeter" aria-hidden="true"><div id="curlfill"></div><div id="curlzero"></div></div>
@@ -45,9 +48,12 @@
         <div id="weightlabel">Draw weight</div>
       </div>
       <div class="ctlgroup" id="shotgroup">
-        <button id="shot-draw" class="ctl preset">Draw</button>
-        <button id="shot-guard" class="ctl preset">Guard</button>
-        <button id="shot-hit" class="ctl preset">Take-out</button>
+        <button id="shot-draw" class="ctl preset" title="Draw to the button">Draw</button>
+        <button id="shot-guard" class="ctl preset" title="Post a centre guard">Guard</button>
+        <button id="shot-freeze" class="ctl preset" title="Freeze onto their shot stone">Freeze</button>
+        <button id="shot-raise" class="ctl preset" title="Raise your guard into the house">Raise</button>
+        <button id="shot-peel" class="ctl preset" title="Peel the centre guard away">Peel</button>
+        <button id="shot-hit" class="ctl preset" title="Take-out weight">Take-out</button>
         <button id="deliver" class="ctl primary">DELIVER ▶</button>
       </div>
       <p id="aimhint">Drag to aim · pull down for weight (or mouse wheel) · ←/→ fine aim · Q/E curl · Enter deliver</p>

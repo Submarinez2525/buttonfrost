@@ -22,7 +22,8 @@ await page.goto(BASE + '/?seed=42', { waitUntil: 'load' });
 await page.waitForTimeout(700);
 check('menu shows title', await page.locator('h1.title').isVisible());
 check('menu shows tournament', await page.locator('#m-tourney').isVisible());
-check('version hook', await page.evaluate(() => window.__game.version) === 'buttonfrost-1.1');
+check('menu quick play + daily', await page.locator('#m-quickplay').isVisible() && await page.locator('#m-daily').isVisible());
+check('version hook', await page.evaluate(() => window.__game.version) === 'buttonfrost-2.0');
 
 // Tutorial: play step 1 with a perfect draw via hooks + real deliver button.
 await page.click('#m-how');
@@ -44,6 +45,10 @@ await page.waitForTimeout(300);
 await page.click('#s-start');
 await page.waitForTimeout(500);
 check('match starts, AI or player aiming', ['aim'].includes(await page.evaluate(() => __game.state.phase)));
+check('ice chip + skip call + momentum live',
+  await page.locator('#icechip').isVisible() &&
+  (await page.locator('#skipcall').innerText()).includes("Skip's call") &&
+  await page.locator('#momentum').isVisible());
 let guard = 0;
 while (guard++ < 240) {
   const st = await page.evaluate(() => ({

@@ -26,12 +26,21 @@ offline in any desktop or phone browser, with keyboard, mouse or touch.
   with the same physics and scores the resulting position — draws, guards,
   freezes, take-outs, end-game tactics when protecting or chasing a lead.
   Four difficulties, honest throwing error.
+- **Ice that changes**: every match is played on a named sheet —
+  Championship, Fast & Swingy, Heavy Frost or Club Night — with real
+  friction/curl scaling the AI also plans around. Re-read your weight.
+- **The skip talks**: a live Skip's Call reads the lie (hammer, guards,
+  five-rock rule, chasing or protecting a lead) and calls the shot, and a
+  broadcast momentum bar tracks score, ends, hammer and counting stones.
 - **Modes**: eight-club Alpine Tournament ladder, quick match (4–10 ends),
-  twelve famous shot challenges with stars, a four-step tutorial, and
-  two-player hotseat on one screen.
-- **Presentation**: broadcast scorebar with end, hammer and stone pips,
-  full-sheet minimap, commentary ticker, slow-motion take-outs, shot replay,
-  end-by-end score table, synthesized sound effects only — no music.
+  twelve famous shot challenges with stars, a Shot of the Day, a four-step
+  tutorial, and two-player hotseat on one screen. One tap from the menu
+  puts you on the ice in ten seconds.
+- **Presentation**: broadcast scorebar with end, hammer, stone pips and
+  momentum, full-sheet minimap, commentary ticker, impact rings and shake,
+  slow-motion take-outs, shot replay, end-by-end score table, a reactive
+  crowd and scrub-pulsed sweeping — synthesized sound effects only, no music
+  and no melodic jingles.
 - **Kind to players**: save/continue after every stone, striped stones for
   colour-blind players, reduced motion, high contrast, bigger text, full
   keyboard play.

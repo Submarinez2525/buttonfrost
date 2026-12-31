@@ -25,7 +25,7 @@ export function inFreeGuardZone(s) {
 // Advance every moving stone by dt. sweepHeat (0..1) applies to the stone
 // currently being swept (the delivered stone while it still travels).
 // Returns a list of collision events {a, b, impact} for sound and drama.
-export function stepPhysics(stones, dt, sweepHeat = 0, sweptStone = null) {
+export function stepPhysics(stones, dt, sweepHeat = 0, sweptStone = null, ice = null) {
   const events = [];
   for (const s of stones) {
     if (!s.inPlay || !s.moving) continue;
@@ -35,13 +35,13 @@ export function stepPhysics(stones, dt, sweepHeat = 0, sweptStone = null) {
     const heat = swept ? sweepHeat : 0;
     // Curl: lateral acceleration perpendicular to travel, growing as the
     // stone slows (the famous late bend). Sweeping straightens it.
-    const curlAccel = s.rot * PHYS.curlK * (1.6 / (speed + 0.55)) *
+    const curlAccel = s.rot * PHYS.curlK * (ice?.curl ?? 1) * (1.6 / (speed + 0.55)) *
       (1 - PHYS.sweepCurlCut * heat);
     const px = -s.vy / speed, py = s.vx / speed; // left-hand perpendicular
     s.vx += px * curlAccel * dt;
     s.vy += py * curlAccel * dt;
     // Friction: constant deceleration, cut by sweeping.
-    const decel = PHYS.friction * (1 - PHYS.sweepFrictionCut * heat);
+    const decel = PHYS.friction * (ice?.friction ?? 1) * (1 - PHYS.sweepFrictionCut * heat);
     const ns = Math.max(0, stoneSpeed(s) - decel * dt);
     const cur = stoneSpeed(s) || 1;
     s.vx *= ns / cur; s.vy *= ns / cur;
@@ -106,7 +106,7 @@ export function cullOutOfPlay(stones, deliveredStone, touched) {
 
 // Simulate a delivery to rest on a cloned sheet. Used by the AI planner,
 // the aim preview, and the challenge checker — one physics, three jobs.
-export function simulateShot(stones, team, angle, speed, curl, sweepHeat = 0) {
+export function simulateShot(stones, team, angle, speed, curl, sweepHeat = 0, ice = null) {
   const sim = cloneStones(stones);
   const shot = makeStone(team, SHEET.releaseX, 0);
   shot.vx = Math.cos(angle) * speed;
@@ -117,7 +117,7 @@ export function simulateShot(stones, team, angle, speed, curl, sweepHeat = 0) {
   let touched = false;
   const path = [{ x: shot.x, y: shot.y }];
   for (let step = 0; step < 1800; step++) {
-    const ev = stepPhysics(sim, 1 / 60, sweepHeat, shot);
+    const ev = stepPhysics(sim, 1 / 60, sweepHeat, shot, ice);
     if (ev.length) touched = true;
     if (path.length < 400 && step % 5 === 0) path.push({ x: shot.x, y: shot.y });
     if (!anyMoving(sim)) break;

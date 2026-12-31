@@ -23,11 +23,11 @@ export function createRenderer(canvas) {
 
   // Screen mapping. Landscape: sheet runs left→right. Portrait: bottom→top.
   function layout(state) {
-    const topPad = 92, botPad = state.controlsTall ? 215 : 150;
+    const topPad = 96, botPad = state.controlsTall ? 196 : 138;
     const availLong = view.portrait ? view.h - topPad - botPad : view.w - 24;
     const availCross = view.portrait ? view.w - 16 : view.h - topPad - botPad;
     view.scale = availLong / view.viewLen;
-    view.cross = Math.min(view.scale * 1.28, availCross / (SHEET.width + 0.9));
+    view.cross = Math.min(view.scale * 1.13, availCross / (SHEET.width + 0.9));
     view.originLong = view.portrait ? view.h - botPad : 12;
     view.originCross = view.portrait ? view.w / 2 : topPad + availCross / 2;
   }
@@ -46,11 +46,15 @@ export function createRenderer(canvas) {
   }
 
   function draw(state) {
+    // Impact shake (main decays it; reduced motion never sets it).
+    const sh = state.shake || 0;
+    const shx = sh ? (Math.random() - 0.5) * sh * 14 : 0;
+    const shy = sh ? (Math.random() - 0.5) * sh * 10 : 0;
     // Ease the camera toward its target.
     view.cx += (state.camera.cx - view.cx) * 0.07;
     view.viewLen += (state.camera.viewLen - view.viewLen) * 0.07;
     layout(state);
-    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, shx * view.dpr, shy * view.dpr);
     drawClubhouse(state);
     drawSheet(state);
     drawTrails(state);
@@ -59,6 +63,7 @@ export function createRenderer(canvas) {
     if (state.delivering) drawCurler(state);
     if (state.sweep.active && state.delivered) drawSweepers(state);
     drawParticles(state);
+    drawRings(state);
     if (state.replayGhost) {
       const [gx, gy] = toScreen(state.replayGhost.x, state.replayGhost.y);
       const gr = Math.max(9, STONE_R * view.scale * 1.38);
@@ -156,7 +161,7 @@ export function createRenderer(canvas) {
     // Hog lines (red), tee line, back line.
     line(SHEET.hogNearX, -SHEET.width / 2, SHEET.hogNearX, SHEET.width / 2, '#d93b3b', 5);
     line(SHEET.hogFarX, -SHEET.width / 2, SHEET.hogFarX, SHEET.width / 2, '#d93b3b', 5);
-    label('HOG', SHEET.hogFarX, -SHEET.width / 2 + 0.28, '#d93b3b');
+    label('HOG LINE', SHEET.hogFarX - 0.55, -SHEET.width / 2 + 0.34, '#d93b3b');
     line(SHEET.teeX, -SHEET.width / 2, SHEET.teeX, SHEET.width / 2, 'rgba(16,46,61,.45)', 2.5);
     line(SHEET.backX, -SHEET.width / 2, SHEET.backX, SHEET.width / 2, 'rgba(16,46,61,.6)', 4);
     // Free guard zone shading.
@@ -175,11 +180,11 @@ export function createRenderer(canvas) {
       const [bx, by] = toScreen(lx + 3, SHEET.width / 2);
       ctx.fillRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay));
     }
-    const [tx2, ty2] = toScreen(24, 1.85);
+    const [tx2, ty2] = toScreen(31, 1.95);
     ctx.save(); ctx.translate(tx2, ty2);
     if (view.portrait) ctx.rotate(-Math.PI / 2);
     ctx.fillStyle = 'rgba(16,46,61,.16)';
-    ctx.font = `900 ${Math.max(20, view.scale * 0.85)}px "Trebuchet MS",sans-serif`;
+    ctx.font = `900 ${Math.max(16, view.scale * 0.62)}px "Trebuchet MS",sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillText('B U T T O N F R O S T', 0, 0);
     ctx.restore();
@@ -231,8 +236,8 @@ export function createRenderer(canvas) {
     // Polished brush trail: the glossy lane sweeping leaves behind.
     for (const t of state.brushTrail) {
       const [sx, sy] = toScreen(t.x, t.y);
-      const r = STONE_R * view.scale * 2.0 * (0.6 + t.heat * 0.7);
-      ctx.fillStyle = `rgba(255,255,255,${0.22 + t.heat * 0.45})`;
+      const r = STONE_R * view.scale * 1.25 * (0.55 + t.heat * 0.55);
+      ctx.fillStyle = `rgba(255,255,255,${0.13 + t.heat * 0.30})`;
       ctx.beginPath(); ctx.ellipse(sx, sy, r, r * (view.cross / view.scale) * 0.8, 0, 0, 7); ctx.fill();
       if (t.heat > 0.45) {
         ctx.strokeStyle = `rgba(255,201,60,${(t.heat - 0.45) * 0.8})`;
@@ -257,14 +262,17 @@ export function createRenderer(canvas) {
   function drawAimPath(state) {
     const path = state.aimPath;
     if (!path || path.length < 2) return;
-    ctx.strokeStyle = 'rgba(16,46,61,.75)';
-    ctx.lineWidth = 3.5; ctx.setLineDash([2, 9]); ctx.lineCap = 'round';
-    ctx.beginPath();
-    path.forEach((p, i) => {
-      const [sx, sy] = toScreen(p.x, p.y);
-      i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
-    });
-    ctx.stroke(); ctx.setLineDash([]);
+    for (const [col, w] of [['rgba(255,255,255,.9)', 7], ['rgba(16,46,61,.9)', 3.5]]) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w; ctx.setLineDash([2, 9]); ctx.lineCap = 'round';
+      ctx.beginPath();
+      path.forEach((p, i) => {
+        const [sx, sy] = toScreen(p.x, p.y);
+        i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
+      });
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
     const end = path[path.length - 1];
     const [ex, ey] = toScreen(end.x, end.y);
     const team = TEAMS[state.currentTeam];
@@ -318,12 +326,14 @@ export function createRenderer(canvas) {
     ctx.restore();
     ctx.strokeStyle = team.dark; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(sx, sy, r * 0.82, 0, 7); ctx.stroke();
-    // Handle: a bold arch, rotated by the stone's spin angle.
+    // Handle: stem + grip bar, rotated by the stone's spin angle.
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(s.angle);
-    ctx.strokeStyle = team.dark; ctx.lineWidth = Math.max(3.5, r * 0.3); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.38, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-    ctx.strokeStyle = team.light; ctx.lineWidth = Math.max(2, r * 0.16);
-    ctx.beginPath(); ctx.arc(0, -1.5, r * 0.38, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    ctx.strokeStyle = team.dark; ctx.lineWidth = Math.max(3.5, r * 0.24); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, r * 0.42); ctx.lineTo(0, -r * 0.18); ctx.stroke();
+    ctx.strokeStyle = team.light; ctx.lineWidth = Math.max(4, r * 0.3);
+    ctx.beginPath(); ctx.moveTo(-r * 0.42, -r * 0.24); ctx.lineTo(r * 0.42, -r * 0.24); ctx.stroke();
+    ctx.fillStyle = team.dark;
+    ctx.beginPath(); ctx.arc(0, r * 0.42, Math.max(2.5, r * 0.16), 0, 7); ctx.fill();
     // Rotation notch on the rim.
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(r * 0.92, 0, Math.max(2, r * 0.13), 0, 7); ctx.fill();
@@ -349,12 +359,14 @@ export function createRenderer(canvas) {
     ctx.fillStyle = 'rgba(16,46,61,.3)';
     ctx.beginPath(); ctx.ellipse(sx, sy + 12, 17, 7, 0, 0, 7); ctx.fill();
     ctx.fillStyle = team.stone;
-    ctx.beginPath(); ctx.arc(sx, sy, 13, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx, sy, 17, 0, 7); ctx.fill();
     ctx.strokeStyle = team.dark; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#f2c49b';
-    ctx.beginPath(); ctx.arc(sx + 4, sy - 3, 7, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(sx + 5, sy - 4, 8.5, 0, 7); ctx.fill();
     ctx.fillStyle = team.dark;
-    ctx.beginPath(); ctx.arc(sx + 4, sy - 5.5, 7, Math.PI, 0); ctx.fill(); // woolly hat
+    ctx.beginPath(); ctx.arc(sx + 5, sy - 7, 8.5, Math.PI, 0); ctx.fill(); // woolly hat
+    ctx.fillStyle = '#fff6e3';
+    ctx.beginPath(); ctx.arc(sx + 5, sy - 15, 3.2, 0, 7); ctx.fill();
     ctx.strokeStyle = team.dark; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(sx + 8, sy + 6); ctx.lineTo(sx + 20, sy + 10); ctx.stroke();
   }
@@ -367,15 +379,25 @@ export function createRenderer(canvas) {
       const [sx, sy] = toScreen(wx, wy);
       const team = TEAMS[s.team];
       const scrub = Math.sin(state.time * 26 + side * 2) * (3 + heat * 7);
-      // Sweeper body.
-      ctx.fillStyle = 'rgba(16,46,61,.3)';
-      ctx.beginPath(); ctx.ellipse(sx, sy + 11, 15, 6, 0, 0, 7); ctx.fill();
+      const stride = Math.sin(state.time * 11 + side * 3) * 7;
+      // Sweeper: shadow, striding legs, jacket body, head + woolly hat.
+      ctx.fillStyle = 'rgba(16,46,61,.32)';
+      ctx.beginPath(); ctx.ellipse(sx, sy + 16, 20, 8, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#24313a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sx - 3, sy + 8); ctx.lineTo(sx - 8 + stride, sy + 19); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx + 4, sy + 8); ctx.lineTo(sx + 9 - stride, sy + 19); ctx.stroke();
       ctx.fillStyle = team.dark;
-      ctx.beginPath(); ctx.arc(sx, sy, 15, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, 19, 0, 7); ctx.fill();
       ctx.fillStyle = team.stone;
-      ctx.beginPath(); ctx.arc(sx, sy, 11, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, 14.5, 0, 7); ctx.fill();
+      ctx.strokeStyle = team.dark; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(sx + 6, sy + 4); ctx.lineTo(sx + 17, sy + side * 7); ctx.stroke();
       ctx.fillStyle = '#f2c49b';
-      ctx.beginPath(); ctx.arc(sx, sy - 2, 5.5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx + 2, sy - 3, 7.5, 0, 7); ctx.fill();
+      ctx.fillStyle = team.dark;
+      ctx.beginPath(); ctx.arc(sx + 2, sy - 6, 7.5, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#fff6e3';
+      ctx.beginPath(); ctx.arc(sx + 2, sy - 13, 3, 0, 7); ctx.fill();
       // Broom reaching in front of the stone, scrubbing.
       const [bx, by] = toScreen(s.x + 0.52, s.y + side * 0.16);
       ctx.strokeStyle = '#8b5a34'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
@@ -420,8 +442,8 @@ export function createRenderer(canvas) {
   // Full-sheet strip: the whole rink at a glance, stones as dots.
   function drawMinimap(state) {
     if (state.phase === 'menu') return;
-    const w = Math.min(520, view.w * 0.62), h = 34;
-    const x = (view.w - w) / 2, y = 86;
+    const w = Math.min(560, view.w * 0.66), h = 38;
+    const x = (view.w - w) / 2, y = 88;
     ctx.fillStyle = 'rgba(10,31,42,.82)';
     roundRect(x - 6, y - 4, w + 12, h + 8, 10); ctx.fill();
     ctx.strokeStyle = 'rgba(127,196,221,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -441,6 +463,10 @@ export function createRenderer(canvas) {
     // Camera window.
     ctx.strokeStyle = 'rgba(255,201,60,.9)'; ctx.lineWidth = 2;
     ctx.strokeRect(mx(view.cx - view.viewLen / 2), y + 1.5, view.viewLen / SHEET.length * w, h - 3);
+    ctx.fillStyle = 'rgba(255,246,227,.85)';
+    ctx.font = '900 9px "Trebuchet MS",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('HACK', mx(SHEET.hackX), y + 11);
+    ctx.fillText('HOUSE', hx, y + 11);
     for (const s of state.stones) {
       if (!s.inPlay) continue;
       ctx.fillStyle = TEAMS[s.team].stone;
@@ -449,6 +475,15 @@ export function createRenderer(canvas) {
     }
   }
 
+  function drawRings(state) {
+    for (const r of state.rings || []) {
+      const [sx, sy] = toScreen(r.x, r.y);
+      ctx.globalAlpha = Math.max(0, r.life);
+      ctx.strokeStyle = r.col; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(sx, sy, 12 + (1 - r.life) * 46, 0, 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
   function drawSnow(state) {
     if (state.settings.reducedMotion) return;
     ctx.fillStyle = 'rgba(255,255,255,.55)';

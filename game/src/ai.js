@@ -1,7 +1,7 @@
 // The rival skip: plans by simulating candidate shots with the real
 // physics and scoring the position that results. Difficulty is honest —
 // weaker skips plan less deeply and throw with a shakier hand.
-import { SHEET, STONES_PER_END } from './config.js';
+import { SHEET, STONES_PER_END, PHYS } from './config.js';
 import { simulateShot, distToTee, inHouse, inFreeGuardZone } from './physics.js';
 import { scoreEnd, throwerFor } from './rules.js';
 import { rngError } from './rng.js';
@@ -31,7 +31,7 @@ export function evaluatePosition(stones, team, stonesLeftForTeam, stonesLeftForO
   return v;
 }
 
-function candidateShots(stones, team) {
+function candidateShots(stones, team, ice = null) {
   const cands = [];
   const opp = stones.filter(s => s.inPlay && s.team !== team);
   const mine = stones.filter(s => s.inPlay && s.team === team);
@@ -43,13 +43,13 @@ function candidateShots(stones, team) {
   ];
   for (const [tx, ty] of drawTargets) {
     for (const curl of [-0.85, 0.85]) {
-      cands.push(aimAt(tx, ty, curl, drawSpeed(tx)));
+      cands.push(aimAt(tx, ty, curl, drawSpeed(tx, ice)));
     }
   }
   // Guards on the centre line and corners.
   for (const gy of [0, 0.75, -0.75]) {
     for (const curl of [-0.7, 0.7]) {
-      cands.push(aimAt(SHEET.teeX - 2.7, gy, curl, drawSpeed(SHEET.teeX - 2.7)));
+      cands.push(aimAt(SHEET.teeX - 2.7, gy, curl, drawSpeed(SHEET.teeX - 2.7, ice)));
     }
   }
   // Take-outs and taps on every stone that matters.
@@ -60,7 +60,7 @@ function candidateShots(stones, team) {
       cands.push(aimAt(t.x, t.y, curl, 5.6)); // tap / raise weight
     }
     // Freeze: draw weight onto the stone's nose.
-    cands.push(aimAt(t.x - 0.62, t.y, t.y >= 0 ? -0.85 : 0.85, drawSpeed(t.x - 0.62)));
+    cands.push(aimAt(t.x - 0.62, t.y, t.y >= 0 ? -0.85 : 0.85, drawSpeed(t.x - 0.62, ice)));
   }
   return cands;
 }
@@ -72,9 +72,9 @@ function aimAt(tx, ty, curl, speed) {
   const aimY = ty - curlDrift;
   return { angle: Math.atan2(aimY, dx), speed, curl };
 }
-function drawSpeed(tx) {
+function drawSpeed(tx, ice = null) {
   // v = sqrt(2 a d) with a touch extra for the curl path length.
-  return Math.sqrt(2 * 0.34 * Math.max(4, tx - 6.4)) * 0.995;
+  return Math.sqrt(2 * PHYS.friction * (ice?.friction ?? 1) * Math.max(4, tx - 6.4)) * 0.995;
 }
 
 // Choose a shot. planDepth (0..1) trims the candidate list for weak skips;
@@ -82,7 +82,7 @@ function drawSpeed(tx) {
 export function chooseAiShot(stones, team, stoneIndex, hammerTeam, diff, rng, context = {}) {
   const leftMine = countLeft(stoneIndex, hammerTeam, team) - 1;
   const leftOpp = countLeft(stoneIndex, hammerTeam, 1 - team);
-  let cands = candidateShots(stones, team);
+  let cands = candidateShots(stones, team, context.ice || null);
   if (diff.plan < 1) {
     // A rookie mostly thinks "draw to the house" and forgets the guards.
     cands = cands.filter((_, i) => rng() < 0.25 + diff.plan * 0.75 || i < 8);
@@ -90,7 +90,7 @@ export function chooseAiShot(stones, team, stoneIndex, hammerTeam, diff, rng, co
   let best = null, bestVal = -Infinity;
   const baseVal = evaluatePosition(stones, team, leftMine + 1, leftOpp);
   for (const c of cands) {
-    const sim = simulateShot(stones, team, c.angle, c.speed, c.curl, diff.sweep * 0.18);
+    const sim = simulateShot(stones, team, c.angle, c.speed, c.curl, diff.sweep * 0.18, context.ice || null);
     let v = evaluatePosition(sim.stones, team, leftMine, leftOpp);
     // End-game tactics: the scoreboard changes the right shot.
     const res = scoreEnd(sim.stones);
@@ -124,7 +124,7 @@ export function chooseAiShot(stones, team, stoneIndex, hammerTeam, diff, rng, co
     if (!sim.shot.inPlay) v -= 2.2;
     if (v > bestVal) { bestVal = v; best = c; }
   }
-  if (!best) best = aimAt(SHEET.teeX, 0, 0.85, drawSpeed(SHEET.teeX));
+  if (!best) best = aimAt(SHEET.teeX, 0, 0.85, drawSpeed(SHEET.teeX, context.ice || null));
   return {
     angle: best.angle + rngError(rng, diff.aimErr),
     speed: Math.max(3.0, best.speed + rngError(rng, diff.weightErr)),
@@ -151,4 +151,38 @@ export function nameShot(before, after, delivered) {
   if (inHouse(delivered)) return 'draw';
   if (inFreeGuardZone(delivered)) return 'guard';
   return 'short';
+}
+
+// The skip's call: one honest tactical sentence for the human's stone,
+// read from the actual lie — hammer, guards, counting stones, stones left.
+export function skipCall(stones, team, stoneIndex, hammerTeam, scoreDiff = 0, endsLeft = 6) {
+  const res = scoreEnd(stones);
+  const opp = 1 - team;
+  const myLeft = countLeft(stoneIndex, hammerTeam, team);
+  const oppInHouse = stones.filter(s => s.inPlay && s.team === opp && inHouse(s));
+  const myGuard = stones.some(s => s.inPlay && s.team === team && inFreeGuardZone(s) && Math.abs(s.y) < 0.6);
+  const oppGuard = stones.some(s => s.inPlay && s.team === opp && inFreeGuardZone(s) && Math.abs(s.y) < 0.6);
+  if (myLeft === 1 && hammerTeam === team) {
+    if (res.team === opp) return { call: 'Hammer stone: hit or draw to score', why: `they lie ${res.points} — blanking wastes the hammer` };
+    if (res.team === team && res.points >= 2) return { call: 'Hammer stone: guard the two', why: 'draw behind cover or freeze — do not open the door' };
+    return { call: 'Hammer stone: draw for two', why: 'come around the guard and sit on the button' };
+  }
+  if (stoneIndex < 5 && oppGuard) return { call: 'Five-rock rule: guards are safe', why: 'draw around it or post your own centre guard' };
+  if (res.team === opp && res.points >= 2 && oppInHouse.length) return { call: 'Damage control: take-out weight', why: `they lie ${res.points} — clear the shot stone before it grows` };
+  if (res.team === team && res.points >= 2 && !myGuard) return { call: 'Protect the house: centre guard', why: `you lie ${res.points} — make them curl around a bouncer` };
+  if (res.team === -1 && stoneIndex < 4) return { call: 'Set the table: centre guard', why: 'early guard, then draw behind it all end' };
+  if (endsLeft <= 1 && scoreDiff < 0) return { call: 'Chasing: stones in the house only', why: 'guards score nothing — draw, draw, draw' };
+  if (endsLeft <= 1 && scoreDiff > 0) return { call: 'Protect the lead: clear and blank', why: 'peel guards, keep the house empty' };
+  if (oppGuard) return { call: 'Come around the guard', why: 'aim wide, trust the late curl, sweep to straighten' };
+  return { call: 'Draw to the button', why: 'dead weight, let it curl in late' };
+}
+
+// Broadcast momentum: 0..1 share for team 0 from score, ends left,
+// hammer and the current lie. A guide for the crowd, not a promise.
+export function momentum(scoreA, scoreB, endsLeft, hammerTeam, lieTeam = -1, liePoints = 0) {
+  let v = 0.5 + (scoreA - scoreB) * 0.055 / Math.max(1, Math.sqrt(Math.max(1, endsLeft)));
+  v += hammerTeam === 0 ? 0.035 : -0.035;
+  if (lieTeam === 0) v += liePoints * 0.03;
+  else if (lieTeam === 1) v -= liePoints * 0.03;
+  return Math.max(0.04, Math.min(0.96, v));
 }

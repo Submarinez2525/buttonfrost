@@ -2,9 +2,9 @@
 // Run: node tests/rules.test.mjs
 import { makeStone, simulateShot, distToTee, inHouse, inFreeGuardZone } from '../game/src/physics.js';
 import { scoreEnd, throwerFor, nextHammer, freeGuardViolation } from '../game/src/rules.js';
-import { chooseAiShot } from '../game/src/ai.js';
+import { chooseAiShot, skipCall, momentum } from '../game/src/ai.js';
 import { CHALLENGES, judgeChallenge } from '../game/src/challenges.js';
-import { SHEET, DIFFICULTIES } from '../game/src/config.js';
+import { SHEET, DIFFICULTIES, ICE_CONDITIONS } from '../game/src/config.js';
 import { makeRng } from '../game/src/rng.js';
 
 let pass = 0, fail = 0;
@@ -108,6 +108,29 @@ check('scorer gives up hammer', nextHammer(1, { team: 1 }) === 0 && nextHammer(0
   const a = simulateShot([], 0, 0.01, 4.89, 0.85, 0.3);
   const b = simulateShot([], 0, 0.01, 4.89, 0.85, 0.3);
   check('physics deterministic', a.shot.x === b.shot.x && a.shot.y === b.shot.y);
+}
+// Ice conditions change the sheet honestly: fast runs long, frost grabs.
+{
+  const fast = ICE_CONDITIONS.find(c => c.id === 'fast');
+  const frost = ICE_CONDITIONS.find(c => c.id === 'frost');
+  const aim = Math.atan2(-0.85 * 0.95, 35.1);
+  const onFast = simulateShot([], 0, aim, 4.89, 0.85, 0, fast);
+  const onFrost = simulateShot([], 0, aim, 4.89, 0.85, 0, frost);
+  check('fast ice runs longer than frost', onFast.shot.x > onFrost.shot.x + 1.5,
+    `${onFrost.shot.x.toFixed(1)} -> ${onFast.shot.x.toFixed(1)}`);
+  const aiFast = chooseAiShot([], 1, 0, 1, DIFFICULTIES.legend, makeRng(7), { ice: fast });
+  check('AI plans on the named ice', aiFast.speed > 3 && aiFast.speed < 8.6);
+}
+// Skip's call reads the lie; momentum stays a sane share.
+{
+  const oppTwo = [makeStone(1, T - 0.2, 0.1), makeStone(1, T + 0.5, -0.3)];
+  const call = skipCall(oppTwo, 0, 10, 1, 0, 3);
+  check("skip call: damage control vs lying two", /take-out/i.test(call.call), call.call);
+  const hammer = skipCall([], 0, 15, 0, 0, 1);
+  check("skip call: hammer stone named", /hammer/i.test(hammer.call), hammer.call);
+  check('momentum bounded + leader ahead',
+    momentum(5, 1, 2, 0) > 0.6 && momentum(1, 5, 2, 1) < 0.4 &&
+    momentum(0, 0, 6, 0) > 0.5 && momentum(99, 0, 1, 0, 0, 4) <= 0.96);
 }
 console.log(`\nUNIT QA: ${pass} pass / ${fail} fail`);
 process.exit(fail ? 1 : 0);

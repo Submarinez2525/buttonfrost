@@ -1,7 +1,7 @@
 // Overlay screens: menu, match setup, tournament ladder, challenges,
 // how-to-play, settings, end summary and results. DOM panels over the
 // living sheet, so the ice is always visible behind the clubhouse glass.
-import { CLUBS, DIFFICULTIES } from './config.js';
+import { CLUBS, DIFFICULTIES, ICE_CONDITIONS } from './config.js';
 import { RULES_TEXT } from './rules.js';
 import { CHALLENGES } from './challenges.js';
 
@@ -28,11 +28,15 @@ export function showMenu(api, save) {
   show(`
     <h1 class="title">BUTTON<span class="frost">FROST</span></h1>
     <div class="tagline">SWEEP · CURL · STEAL THE END</div>
+    <div class="chips"><span class="chip">🧠 AI skip who plans</span><span class="chip">🏔️ 8-club tournament</span>
+    <span class="chip">🎯 12 shot challenges</span><span class="chip">📴 Plays offline</span></div>
+    <button class="menubtn" id="m-quickplay">▶ Play a match now<small>Club rival · 6 ends · on the ice in ten seconds</small></button>
     ${save.match ? '<button class="menubtn" id="m-continue">▶ Continue match<small>Pick up exactly where the ice left you</small></button>' : ''}
     <button class="menubtn" id="m-tourney">🏔️ Alpine Club Tournament
       <small>${t.beaten >= CLUBS.length ? 'Champions! Defend the trophy' : `Next: ${nextClub.badge} ${nextClub.name} · ${t.beaten}/${CLUBS.length} clubs beaten`}</small></button>
     <button class="menubtn" id="m-quick">🥌 Quick Match<small>Pick your rival skip, ends and hammer</small></button>
     <button class="menubtn alt" id="m-chal">🎯 Shot Challenges<small>12 famous shots · ${Object.values(save.challenges).reduce((a, b) => a + b, 0)}/36 stars</small></button>
+    <button class="menubtn alt" id="m-daily">📅 Shot of the Day<small>One famous shot, new every day — how many stars?</small></button>
     <div class="rowbtns">
       <button class="menubtn alt" id="m-how">How to play</button>
       <button class="menubtn alt" id="m-settings">Settings</button>
@@ -40,6 +44,8 @@ export function showMenu(api, save) {
     <p class="sub" style="margin-top:14px">Real curling: sliding, curling stones · sweeping that bends the line ·
     hammer, guards, steals and blank ends. Sound effects only, plays offline.</p>`);
   bind('m-continue', api.continueMatch);
+  bind('m-quickplay', api.quickPlay);
+  bind('m-daily', api.dailyChallenge);
   bind('m-tourney', () => showTournament(api, save));
   bind('m-quick', () => showSetup(api, save));
   bind('m-chal', () => showChallenges(api, save));
@@ -48,7 +54,7 @@ export function showMenu(api, save) {
 }
 
 export function showSetup(api, save) {
-  let diff = 'club', ends = 6, hotseat = false, hammerFirst = false;
+  let diff = 'club', ends = 6, hotseat = false, hammerFirst = false, ice = 'championship';
   show(`
     <h2 class="screen">QUICK <span class="gold">MATCH</span></h2>
     <p class="sub">You are <b style="color:#ffb703">AMBER</b>. Your rival skip is <b style="color:#2fe0cf">TEAL</b>.</p>
@@ -64,6 +70,9 @@ export function showSetup(api, save) {
       <button data-v="them" class="on">They start with hammer</button>
       <button data-v="me">I start with hammer</button>
     </div>
+    <p class="sub" style="margin:8px 0 2px">Ice conditions — every sheet plays different:</p>
+    <div class="seg" id="seg-ice">${ICE_CONDITIONS.map(c =>
+      `<button data-v="${c.id}" class="${c.id === ice ? 'on' : ''}" title="${c.note}">${c.icon} ${c.label}</button>`).join('')}</div>
     <button class="menubtn" id="s-start">🥌 Take the ice</button>
     <button class="menubtn alt" id="s-back">Back</button>`);
   const seg = (id, fn) => document.querySelectorAll(`#${id} button`).forEach(b =>
@@ -75,7 +84,8 @@ export function showSetup(api, save) {
   seg('seg-ends', v => ends = Number(v));
   seg('seg-mode', v => hotseat = v === 'hot');
   seg('seg-hammer', v => hammerFirst = v === 'me');
-  bind('s-start', () => api.startMatch({ diff, ends, hotseat, hammerTeam: hammerFirst ? 0 : 1, opponent: 'TEAL' }));
+  seg('seg-ice', v => ice = v);
+  bind('s-start', () => api.startMatch({ diff, ends, hotseat, hammerTeam: hammerFirst ? 0 : 1, opponent: 'TEAL', ice }));
   bind('s-back', () => showMenu(api, save));
 }
 
@@ -83,12 +93,13 @@ export function showTournament(api, save) {
   const beaten = save.tournament.beaten;
   show(`
     <h2 class="screen">ALPINE CLUB <span class="gold">TOURNAMENT</span></h2>
-    <p class="sub">Climb the mountain: beat each club to reach the lodge at the summit.
+    <p class="sub">Climb the mountain (${beaten}/${CLUBS.length} clubs beaten): beat each club to reach the lodge at the summit.
     ${save.tournament.trophies ? `🏆 Trophies won: ${save.tournament.trophies}` : ''}</p>
     <div class="clubpath">${CLUBS.map((c, i) => `
       <div class="club ${i < beaten ? 'done' : i === beaten ? 'next' : 'locked'}">
         <span class="badge">${c.badge}</span>
-        <span>${c.name}<br><small style="opacity:.8">“${c.motto}”</small></span>
+        <span>${c.name}${i === beaten ? ' <b style="color:#ff6b4a">· NEXT</b>' : ''}<br>
+        <small style="opacity:.8">“${c.motto}” · ${ICE_CONDITIONS[i % ICE_CONDITIONS.length].icon} ${ICE_CONDITIONS[i % ICE_CONDITIONS.length].label}${c.style ? ` · ${c.style}` : ''}</small></span>
         <span class="diff">${i < beaten ? '✓ BEATEN' : `${DIFFICULTIES[c.diff].label.toUpperCase()} · ${c.ends} ENDS`}</span>
       </div>`).join('')}
     </div>
