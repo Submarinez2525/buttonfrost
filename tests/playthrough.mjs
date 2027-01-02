@@ -23,7 +23,7 @@ await page.waitForTimeout(700);
 check('menu shows title', await page.locator('h1.title').isVisible());
 check('menu shows tournament', await page.locator('#m-tourney').isVisible());
 check('menu quick play + daily', await page.locator('#m-quickplay').isVisible() && await page.locator('#m-daily').isVisible());
-check('version hook', await page.evaluate(() => window.__game.version) === 'buttonfrost-2.0');
+check('version hook', await page.evaluate(() => window.__game.version) === 'buttonfrost-3.0');
 
 // Tutorial: play step 1 with a perfect draw via hooks + real deliver button.
 await page.click('#m-how');

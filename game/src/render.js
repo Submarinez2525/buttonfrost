@@ -60,6 +60,7 @@ export function createRenderer(canvas) {
     drawTrails(state);
     if (state.phase === 'aim' && state.aimPath) drawAimPath(state);
     drawStones(state);
+    drawMeasure(state);
     if (state.delivering) drawCurler(state);
     if (state.sweep.active && state.delivered) drawSweepers(state);
     drawParticles(state);
@@ -202,7 +203,7 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.ellipse(cx, cy, r * view.scale, r * view.cross, 0, 0, 7);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(16,46,61,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(16,46,61,.75)'; ctx.lineWidth = 3; ctx.stroke();
     }
   }
   function drawHack() {
@@ -236,12 +237,14 @@ export function createRenderer(canvas) {
     // Polished brush trail: the glossy lane sweeping leaves behind.
     for (const t of state.brushTrail) {
       const [sx, sy] = toScreen(t.x, t.y);
-      const r = STONE_R * view.scale * 1.25 * (0.55 + t.heat * 0.55);
-      ctx.fillStyle = `rgba(255,255,255,${0.13 + t.heat * 0.30})`;
+      const r = STONE_R * view.scale * 1.45 * (0.55 + t.heat * 0.55);
+      ctx.fillStyle = `rgba(0,169,157,${0.20 + t.heat * 0.30})`;
       ctx.beginPath(); ctx.ellipse(sx, sy, r, r * (view.cross / view.scale) * 0.8, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(255,255,255,${0.35 + t.heat * 0.40})`;
+      ctx.beginPath(); ctx.ellipse(sx, sy, r * 0.55, r * 0.4 * (view.cross / view.scale), 0, 0, 7); ctx.fill();
       if (t.heat > 0.45) {
-        ctx.strokeStyle = `rgba(255,201,60,${(t.heat - 0.45) * 0.8})`;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgba(255,107,74,${0.55 + (t.heat - 0.45) * 0.8})`;
+        ctx.lineWidth = 5;
         ctx.beginPath(); ctx.moveTo(sx - r * 0.5, sy - 3); ctx.lineTo(sx, sy + 3);
         ctx.lineTo(sx + r * 0.5, sy - 3); ctx.stroke();
       }
@@ -262,9 +265,9 @@ export function createRenderer(canvas) {
   function drawAimPath(state) {
     const path = state.aimPath;
     if (!path || path.length < 2) return;
-    for (const [col, w] of [['rgba(255,255,255,.9)', 7], ['rgba(16,46,61,.9)', 3.5]]) {
+    for (const [col, w] of [['rgba(255,255,255,.95)', 11], ['rgba(16,46,61,.95)', 6]]) {
       ctx.strokeStyle = col;
-      ctx.lineWidth = w; ctx.setLineDash([2, 9]); ctx.lineCap = 'round';
+      ctx.lineWidth = w; ctx.setLineDash([3, 13]); ctx.lineCap = 'round';
       ctx.beginPath();
       path.forEach((p, i) => {
         const [sx, sy] = toScreen(p.x, p.y);
@@ -295,7 +298,7 @@ export function createRenderer(canvas) {
   }
   function drawStone(s, state) {
     const [sx, sy] = toScreen(s.x, s.y);
-    const r = Math.max(9, STONE_R * view.scale * 1.38);
+    const r = Math.max(9, STONE_R * view.scale * 1.55);
     const team = TEAMS[s.team];
     // Contact shadow.
     ctx.fillStyle = 'rgba(16,46,61,.30)';
@@ -324,8 +327,13 @@ export function createRenderer(canvas) {
       for (let i = -2; i <= 2; i++) ctx.fillRect(sx + i * r * 0.42 - 1.8, sy - r * 0.26, 3.6, r * 0.52);
     }
     ctx.restore();
-    ctx.strokeStyle = team.dark; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(sx, sy, r * 0.82, 0, 7); ctx.stroke();
+    // Thick team ring + white outline: team reads at thumbnail size.
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(3, r * 0.14);
+    ctx.beginPath(); ctx.arc(sx, sy, r * 0.97, 0, 7); ctx.stroke();
+    ctx.strokeStyle = team.stone; ctx.lineWidth = Math.max(5, r * 0.30);
+    ctx.beginPath(); ctx.arc(sx, sy, r * 0.84, 0, 7); ctx.stroke();
+    ctx.strokeStyle = team.dark; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, r * 0.68, 0, 7); ctx.stroke();
     // Handle: stem + grip bar, rotated by the stone's spin angle.
     ctx.save(); ctx.translate(sx, sy); ctx.rotate(s.angle);
     ctx.strokeStyle = team.dark; ctx.lineWidth = Math.max(3.5, r * 0.24); ctx.lineCap = 'round';
@@ -351,6 +359,37 @@ export function createRenderer(canvas) {
     }
   }
 
+  // Broadcast measure: numbered badges on counting stones + shot distance.
+  function drawMeasure(state) {
+    if (state.phase === 'menu') return;
+    const inHouse = state.stones.filter(s => s.inPlay &&
+      Math.hypot(s.x - SHEET.teeX, s.y) <= SHEET.houseR + STONE_R)
+      .sort((a, b) => Math.hypot(a.x - SHEET.teeX, a.y) -
+        Math.hypot(b.x - SHEET.teeX, b.y));
+    if (!inHouse.length) return;
+    const lead = inHouse[0].team;
+    let n = 0;
+    for (const s of inHouse) {
+      if (s.team !== lead) break;
+      n++;
+      const [sx, sy] = toScreen(s.x, s.y);
+      const r = Math.max(9, STONE_R * view.scale * 1.55);
+      ctx.fillStyle = '#ffc93c'; ctx.strokeStyle = '#102e3d'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(sx + r * 0.85, sy - r * 0.85, 13, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#102e3d'; ctx.font = '900 16px "Trebuchet MS",sans-serif';
+      ctx.textAlign = 'center'; ctx.fillText(String(n), sx + r * 0.85, sy - r * 0.85 + 6);
+      if (n === 1) {
+        const cm = Math.round(Math.hypot(s.x - SHEET.teeX, s.y) * 100);
+        ctx.font = '900 17px "Trebuchet MS",sans-serif';
+        const label = `SHOT STONE · ${cm} cm`;
+        const w = ctx.measureText(label).width + 18;
+        ctx.fillStyle = 'rgba(16,46,61,.92)';
+        roundRect(sx - w / 2, sy - r - 34, w, 26, 13); ctx.fill();
+        ctx.strokeStyle = '#ffc93c'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#fff6e3'; ctx.fillText(label, sx, sy - r - 16);
+      }
+    }
+  }
   function drawCurler(state) {
     const s = state.delivered;
     if (!s) return;
@@ -400,11 +439,11 @@ export function createRenderer(canvas) {
       ctx.beginPath(); ctx.arc(sx + 2, sy - 13, 3, 0, 7); ctx.fill();
       // Broom reaching in front of the stone, scrubbing.
       const [bx, by] = toScreen(s.x + 0.52, s.y + side * 0.16);
-      ctx.strokeStyle = '#8b5a34'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.strokeStyle = '#5d3a1a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(bx + scrub, by); ctx.stroke();
-      ctx.fillStyle = heat > 0.6 ? '#ff6b4a' : '#ffc93c';
+      ctx.fillStyle = '#ff6b4a'; ctx.strokeStyle = '#102e3d'; ctx.lineWidth = 2.5;
       ctx.save(); ctx.translate(bx + scrub, by); ctx.rotate(side * 0.5);
-      roundRect(-13, -5, 26, 10, 4); ctx.fill(); ctx.restore();
+      roundRect(-20, -8, 40, 16, 6); ctx.fill(); ctx.stroke(); ctx.restore();
     }
     // Heat glow under the stone.
     if (heat > 0.15) {
@@ -441,9 +480,9 @@ export function createRenderer(canvas) {
 
   // Full-sheet strip: the whole rink at a glance, stones as dots.
   function drawMinimap(state) {
-    if (state.phase === 'menu') return;
-    const w = Math.min(560, view.w * 0.66), h = 38;
-    const x = (view.w - w) / 2, y = 88;
+    if (state.phase === 'menu' || document.body.classList.contains('clean')) return;
+    const w = Math.min(420, view.w * 0.44), h = 30;
+    const x = (view.w - w) / 2, y = 92;
     ctx.fillStyle = 'rgba(10,31,42,.82)';
     roundRect(x - 6, y - 4, w + 12, h + 8, 10); ctx.fill();
     ctx.strokeStyle = 'rgba(127,196,221,.6)'; ctx.lineWidth = 1.5; ctx.stroke();

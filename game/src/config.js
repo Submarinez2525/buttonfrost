@@ -1,4 +1,12 @@
-// BUTTONFROST — sheet geometry and tuning constants (metres, seconds).
+// BUTTONFROST 3.0 — complete curling: 8 stones/end, hammer, blank/steal,
+// five-rock free guard zone, hog line, sweeping bends the line, AI skip
+// simulating candidate shots, Skip's Call, 4 ice sheets, 8 shot calls,
+// 8-club tournament, 12 challenges, hotseat 2P, tutorial, save/continue.
+export const FEATURES = ['hammer+blank+steal+extra-end', 'free-guard-zone',
+  'hog-line', 'sweep-bends-line', 'ai-skip-simulates-shots', 'skips-call',
+  '4-ice-conditions', '8-shot-calls', '8-club-tournament', '12-challenges',
+  'hotseat-2p', 'counting-stone-measure', 'replay-ghost', 'sfx-only-no-music'];
+// Sheet geometry and tuning constants (metres, seconds).
 // The sheet uses real curling proportions, slightly shortened so a draw
 // takes about twelve seconds of delicious dread instead of twenty-five.
 export const SHEET = {

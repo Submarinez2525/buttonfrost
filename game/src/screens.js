@@ -10,16 +10,18 @@ export function hideOverlay() {
   overlay().classList.remove('show');
   overlay().innerHTML = '';
 }
-function show(html, wide = false) {
+function show(html, wide = false, cls = '') {
   const o = overlay();
-  o.innerHTML = `<div class="panel${wide ? ' wide' : ''}">${html}</div>`;
+  o.innerHTML = `<div class="panel${wide ? ' wide' : ''} ${cls}">${html}</div>`;
   o.classList.add('show');
   const first = o.querySelector('button');
   if (first) first.focus({ preventScroll: true });
 }
+let clickSfx = () => {};
+export function setClickSfx(fn) { clickSfx = fn; }
 function bind(id, fn) {
   const el = document.getElementById(id);
-  if (el) el.addEventListener('click', () => fn());
+  if (el) el.addEventListener('click', () => { clickSfx(); fn(); });
 }
 
 export function showMenu(api, save) {
@@ -28,8 +30,9 @@ export function showMenu(api, save) {
   show(`
     <h1 class="title">BUTTON<span class="frost">FROST</span></h1>
     <div class="tagline">SWEEP · CURL · STEAL THE END</div>
-    <div class="chips"><span class="chip">🧠 AI skip who plans</span><span class="chip">🏔️ 8-club tournament</span>
-    <span class="chip">🎯 12 shot challenges</span><span class="chip">📴 Plays offline</span></div>
+    <div class="chips"><span class="chip">🧠 AI skip + Skip's Call</span><span class="chip">🏔️ 8-club tournament</span>
+    <span class="chip">🎯 12 challenges · 8 shot calls</span><span class="chip">🔨 Hammer · FGZ · Hog</span>
+    <span class="chip">👥 Hotseat 2P</span><span class="chip">📴 Offline · SFX only</span></div>
     <button class="menubtn" id="m-quickplay">▶ Play a match now<small>Club rival · 6 ends · on the ice in ten seconds</small></button>
     ${save.match ? '<button class="menubtn" id="m-continue">▶ Continue match<small>Pick up exactly where the ice left you</small></button>' : ''}
     <button class="menubtn" id="m-tourney">🏔️ Alpine Club Tournament
@@ -198,9 +201,10 @@ export function showEndSummary(api, info) {
     <h2 class="screen">${info.headline}</h2>
     <p class="sub">${info.detail}</p>
     ${endsTable(info.scores, info.hammerHistory, info.names)}
+    ${info.hammerNext ? `<div class="hammerpill">🔨 HAMMER → ${info.hammerNext}</div>` : ''}
     <p class="sub">${info.nextLine}</p>
     <button class="menubtn" id="e-next">${info.button}</button>
-    <button class="menubtn alt" id="e-menu">Save &amp; menu</button>`, true);
+    <button class="menubtn alt" id="e-menu">Save &amp; menu</button>`, true, 'endsum');
   bind('e-next', info.onNext);
   bind('e-menu', api.toMenu);
 }

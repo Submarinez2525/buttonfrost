@@ -4,7 +4,7 @@ import { makeStone, simulateShot, distToTee, inHouse, inFreeGuardZone } from '..
 import { scoreEnd, throwerFor, nextHammer, freeGuardViolation } from '../game/src/rules.js';
 import { chooseAiShot, skipCall, momentum } from '../game/src/ai.js';
 import { CHALLENGES, judgeChallenge } from '../game/src/challenges.js';
-import { SHEET, DIFFICULTIES, ICE_CONDITIONS } from '../game/src/config.js';
+import { SHEET, DIFFICULTIES, ICE_CONDITIONS, FEATURES } from '../game/src/config.js';
 import { makeRng } from '../game/src/rng.js';
 
 let pass = 0, fail = 0;
@@ -132,5 +132,9 @@ check('scorer gives up hammer', nextHammer(1, { team: 1 }) === 0 && nextHammer(0
     momentum(5, 1, 2, 0) > 0.6 && momentum(1, 5, 2, 1) < 0.4 &&
     momentum(0, 0, 6, 0) > 0.5 && momentum(99, 0, 1, 0, 0, 4) <= 0.96);
 }
+// 3.0 feature inventory stays honest and complete.
+check('FEATURES lists 8 shot calls + measure + no music',
+  FEATURES.includes('8-shot-calls') && FEATURES.includes('counting-stone-measure') &&
+  FEATURES.includes('sfx-only-no-music') && FEATURES.length >= 14);
 console.log(`\nUNIT QA: ${pass} pass / ${fail} fail`);
 process.exit(fail ? 1 : 0);

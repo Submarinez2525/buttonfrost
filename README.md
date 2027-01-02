@@ -4,7 +4,9 @@
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/Submarinez2525/buttonfrost/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/Submarinez2525/buttonfrost/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 
-**BUTTONFROST** — *Sweep. Curl. Steal the End.* A complete, original curling
+**BUTTONFROST 3.0** — *Full curling: 8 ends, hammer + free-guard zone + hog
+line, 4 ice sheets, 8 shot calls, AI skip + Skip's Call, 8-club tournament,
+12 challenges, hotseat 2P, counting-stone measure.* A complete, original curling
 game in a cozy alpine clubhouse: amber vs teal on pebbled ice, under pennant
 bunting, with a crowd that murmurs and sweepers who burn the ice. It plays
 offline in any desktop or phone browser, with keyboard, mouse or touch.
@@ -21,7 +23,10 @@ offline in any desktop or phone browser, with keyboard, mouse or touch.
   five-rock free guard zone (break it and your stone is removed, the guard
   restored), hog line, through-the-house, extra ends.
 - **Weight you can feel**: drag to aim with a predicted curl path, pull down
-  or use the wheel for weight, Q/E for rotation, Draw/Guard/Take-out presets.
+  or use the wheel for weight, Q/E for rotation, and eight shot calls:
+  Draw, Guard, Freeze, Raise, Peel, Take-out, Come-around, Corner Guard.
+  Counting stones wear numbered badges and the shot stone is measured
+  live in centimetres from the button; press H for a clean broadcast view.
 - **A rival skip who thinks**: the AI simulates dozens of candidate shots
   with the same physics and scores the resulting position — draws, guards,
   freezes, take-outs, end-game tactics when protecting or chasing a lead.

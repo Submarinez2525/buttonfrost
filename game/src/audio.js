@@ -1,5 +1,7 @@
-// Synthesized sound effects only — no music, no audio files.
-// Granite clacks, ice rumble, brush scrub, crowd murmur: all WebAudio.
+// Synthesized sound effects only — NO music, no melodic jingles, no files.
+// SFX inventory: slide=rumble loop, sweep=scrub-pulsed brush, granite
+// collision=layered clack, hog/free-guard=buzzer, score=granite taps +
+// crowd cheer, steal/win=crowd + referee whistle, UI=click. All WebAudio.
 let ctx = null, master = null, enabled = true;
 let rumble = null, brush = null, crowd = null;
 

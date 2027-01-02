@@ -300,16 +300,18 @@ function finishEnd() {
       : stole ? pick(rng, COMMENTARY.steal)
       : `${names[res.team]} take ${res.points} from end ${state.end}.`;
     banner(`${names[res.team]} +${res.points}`);
-    if (res.team === 0) { sfx.score(res.points); sfx.cheer(res.points >= 3); }
+    if (res.team === 0) sfx.score(res.points);
     if (stole && res.team === 0) sfx.steal();
   }
   const matchDone = state.end >= state.endsTotal && a !== b;
   const extra = state.end >= state.endsTotal && a === b;
   state.phase = 'endsummary';
+  state.camera = { cx: 44.5, viewLen: 17 };
   refreshHud();
   setTimeout(() => {
     Screens.showEndSummary(api, {
       headline, detail, scores: state.scores,
+      hammerNext: matchDone ? '' : names[nextHammer(state.hammerTeam, res)],
       hammerHistory: state.hammerHistory, names,
       nextLine: matchDone ? `Final: AMBER ${a} — ${b} ${names[1]}`
         : extra ? 'Tied! One extra end decides it. Hammer stays with the team that did not score.'
@@ -348,7 +350,7 @@ function finishMatch(a, b) {
   writeSave();
   state.phase = 'matchover';
   if (won) {
-    sfx.win(); sfx.cheer(true); banner('VICTORY!');
+    sfx.win(); banner('VICTORY!');
     for (let i = 0; i < 160; i++) {
       state.particles.push({ x: SHEET.teeX - 3 + rng() * 6, y: (rng() - 0.5) * 4.6,
         vx: (rng() - 0.5) * 1.6, vy: (rng() - 0.5) * 1.6, r: 2 + rng() * 3,
@@ -401,7 +403,7 @@ function finishChallenge() {
   const prev = save.challenges[ch.id] || 0;
   if (res.stars > prev) { save.challenges[ch.id] = res.stars; writeSave(); }
   state.phase = 'challengedone';
-  if (res.stars >= 2) { sfx.score(res.stars); sfx.cheer(res.stars === 3); }
+  if (res.stars >= 2) sfx.score(res.stars);
   const idx = CHALLENGES.indexOf(ch);
   const next = CHALLENGES[idx + 1];
   setTimeout(() => Screens.showChallengeResult(api, {
@@ -557,6 +559,7 @@ const api = {
   resetSave() { resetSave(); Object.assign(save, loadSave()); state.settings = save.settings; applySettings(); },
   abandonMatch() { save.match = null; writeSave(); toMenu(); },
 };
+Screens.setClickSfx(api.click);
 function applySettings() {
   setSoundEnabled(save.settings.sound);
   $('btn-sound').textContent = save.settings.sound ? '🔊' : '🔇';
@@ -643,6 +646,8 @@ preset('shot-freeze', 4.78, SHEET.teeX - 0.62, 0);
 preset('shot-raise', 5.50, SHEET.teeX - 2.7, 0);
 preset('shot-peel', 8.00, SHEET.teeX - 2.7, 0);
 preset('shot-hit', 6.60, SHEET.teeX - 0.3, 0);
+preset('shot-around', 4.95, SHEET.teeX - 0.9, 0.85);
+preset('shot-corner', 4.62, SHEET.teeX - 2.9, 1.15);
 $('deliver').addEventListener('click', () => {
   unlockAudio();
   if (state.phase === 'aim' && isHumanTurn()) {
@@ -674,6 +679,7 @@ window.addEventListener('keydown', e => {
     if (state.phase === 'sliding') state.sweep.held = true;
     else if (state.phase === 'aim' && isHumanTurn()) deliver(state.aim.angle, state.aim.speed, state.aim.curl);
   }
+  if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('clean');
   if (state.phase !== 'aim' || !isHumanTurn()) return;
   const fine = e.shiftKey ? 0.0006 : 0.0022;
   if (e.key === 'ArrowLeft') { state.aim.angle -= fine; updateAimPath(); }
@@ -802,8 +808,8 @@ function stepSliding(dt) {
       state.rings.push({ x: ev.b.x, y: ev.b.y, life: 1,
         col: ev.impact > 1.5 ? '#ffc93c' : 'rgba(255,255,255,.8)' });
       if (ev.impact > 1.5 && !state.settings.reducedMotion) state.shake = 0.55;
-      if (ev.impact > 1.5 && state.settings.slowmo && !state.settings.reducedMotion) {
-        state.slowmoT = 0.55;
+      if (ev.impact > 1.5) {
+        if (state.settings.slowmo && !state.settings.reducedMotion) state.slowmoT = 0.55;
         state.floaters.push({ x: ev.b.x, y: ev.b.y - 0.8, text: 'CRACK!',
           col: '#ffc93c', life: 1.3 });
       }
@@ -849,6 +855,7 @@ function spawnSpray(x, y, n) {
 
 // ------------------------------------------------------- screenshot staging
 function stageShot(name) {
+  document.body.classList.add('clean');
   // Deterministic staged states for the dossier screenshots (?shot=...).
   state.mode = 'match';
   state.matchCfg = { diff: 'club', ends: 8, hotseat: false, opponent: 'TEAL', opponentShort: 'TEAL' };
@@ -865,7 +872,7 @@ function stageShot(name) {
   };
   if (name === 'cover') {
     state.stoneIndex = 11; state.currentTeam = 1; state.phase = 'sliding';
-    put(0, SHEET.teeX - 0.28, 0.32, 0.7); put(1, SHEET.teeX + 0.6, -0.5, 2.1);
+    put(0, SHEET.teeX - 0.28, 0.32, 0.7); put(1, SHEET.teeX + 1.25, -0.9, 2.1);
     put(0, SHEET.teeX - 2.6, 0.02, 1.2); put(1, SHEET.teeX - 1.05, 0.95, 0.4);
     put(0, SHEET.teeX + 0.95, 0.8, 2.8); put(1, SHEET.teeX - 1.7, -0.75, 1.9);
     const hero = put(1, SHEET.teeX - 4.1, -0.55, 0.3);
@@ -880,10 +887,13 @@ function stageShot(name) {
     }
     hero.trail = state.brushTrail.map(p => ({ x: p.x, y: p.y }));
     state.rings = [{ x: hero.x + 0.4, y: hero.y, life: 0.75, col: '#ffc93c' }];
-    state.camera = { cx: 37.4, viewLen: 20 }; renderer.view.cx = 37.4; renderer.view.viewLen = 20;
+    state.floaters = [{ x: hero.x + 0.3, y: hero.y - 1.15, text: 'HARD!',
+      col: '#ff6b4a', life: 1.2 }];
+    state.camera = { cx: 38.6, viewLen: 16.5 };
+    renderer.view.cx = 38.6; renderer.view.viewLen = 16.5;
     showSweepControls(true);
     $('sweepfill').style.width = '92%';
-    ticker('End 3 · Amber lie 2 · Teal sweeping hard to steal!');
+    ticker('END 3 · AMBER LIE 2 — TEAL SWEEPING TO STEAL!');
   } else if (name === 'aim') {
     state.ice = ICE_CONDITIONS[0];
     state.stoneIndex = 14; state.currentTeam = 0; state.phase = 'aim';
@@ -893,10 +903,10 @@ function stageShot(name) {
     state.aim = { angle: Math.atan2(-0.85 * 0.95, 35.1), speed: 4.82, curl: 0.85 };
     state.aimTarget = { x: SHEET.teeX, y: 0 };
     syncAimUi(); updateAimPath();
-    state.camera = { cx: 34.5, viewLen: 26 };
-    renderer.view.cx = 34.5; renderer.view.viewLen = 26;
+    state.camera = { cx: 36.8, viewLen: 19 };
+    renderer.view.cx = 36.8; renderer.view.viewLen = 19;
     showAimControls(true);
-    ticker('Last stone with the hammer — come around the guard!');
+    ticker('🔨 HAMMER · LAST STONE — COME AROUND THE GUARD!');
   } else if (name === 'tournament') {
     state.phase = 'menu';
     stageMenuScene();
@@ -910,8 +920,8 @@ function stageShot(name) {
     put(0, SHEET.teeX - 2.6, 0.0, 1.0); put(1, SHEET.teeX - 1.65, -0.7, 2.9);
     state.counting = new Set([a, b]);
     state.scores = [[2, 0, 2], [0, 1, 0]];
-    state.camera = { cx: 37.5, viewLen: 19 };
-    renderer.view.cx = 37.5; renderer.view.viewLen = 19;
+    state.camera = { cx: 44.5, viewLen: 17 };
+    renderer.view.cx = 44.5; renderer.view.viewLen = 17;
     showAimControls(false);
     ticker('');
     Screens.showEndSummary(api, {
@@ -919,7 +929,8 @@ function stageShot(name) {
       detail: 'Two counting stones, hammer changes hands.',
       scores: state.scores, hammerHistory: state.hammerHistory,
       names: ['AMBER', 'TEAL'],
-      nextLine: 'Score: AMBER 4 — 1 TEAL · End 4 next, TEAL hold the hammer.',
+      hammerNext: 'TEAL',
+      nextLine: 'Score: AMBER 4 — 1 TEAL · End 4 next.',
       button: '🥌 End 4', onNext: () => {},
     });
   }
@@ -949,5 +960,5 @@ window.__game = {
   },
   holdSweep(on) { state.sweep.held = on; },
   scoreEnd: () => scoreEnd(state.stones),
-  version: 'buttonfrost-2.0',
+  version: 'buttonfrost-3.0',
 };
